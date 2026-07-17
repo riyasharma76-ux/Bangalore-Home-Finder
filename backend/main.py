@@ -1,19 +1,16 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from dotenv import load_dotenv
-from groq import Groq
-import fitz
+from pydantic import BaseModel
 import json
-import os
 
-load_dotenv()
+import utils
+
 
 app = FastAPI()
 
+
 origins = [
     "http://localhost:5173",
-    "http://localhost:5175",
-    "https://ai-resume-analyzer-f21v.vercel.app",
 ]
 
 app.add_middleware(
@@ -23,106 +20,145 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# Create Groq client
-client = Groq(
-    api_key=os.getenv("GROQ_API_KEY")
-)
 
+
+# Load the model and columns when server starts
+utils.load_saved_artifacts()
+
+
+# ---------------- HOME API ----------------
 
 @app.get("/")
 def home():
-    return {"message": "AI Resume Analyzer API is running 🚀"}
-
-
-@app.get("/test-ai")
-def test_ai():
-    response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
-        messages=[
-            {
-                "role": "user",
-                "content": "Say hello to Riya in one sentence."
-            }
-        ]
-    )
-
     return {
-        "response": response.choices[0].message.content
+        "message": "Bangalore House Price Prediction API is Running 🚀"
     }
 
 
-@app.post("/analyze")
-async def analyze_resume(file: UploadFile = File(...)):
+# ---------------- PRICE PREDICTION ----------------
 
-    # Read uploaded PDF
-    pdf = fitz.open(stream=await file.read(), filetype="pdf")
+class HouseData(BaseModel):
+    location: str
+    total_sqft: float
+    bhk: int
+    bath: int
 
-    # Extract text from PDF
-    resume_text = ""
 
-    for page in pdf:
-        resume_text += page.get_text()
 
-    # AI Prompt
-    prompt = f"""
-You are an expert ATS Resume Analyzer.
+@app.get("/get_location_names")
+def get_location_names():
+    return {
+        "locations": utils.get_location_names()
+    }
 
-Analyze the following resume.
 
-Return ONLY a valid JSON object.
 
-Do not write any explanation.
-Do not use markdown.
-Do not use ```json.
+@app.post("/predict")
+def predict(data: HouseData):
 
-Return exactly in this format:
-
-{{
-  "ats_score": 0,
-  "strengths": [],
-  "weaknesses": [],
-  "missing_skills": [],
-  "suggestions": [],
-  "job_roles": [],
-}}
-
-Resume:
-
-{resume_text}
-"""
-
-    # Send to Groq
-    response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
-        messages=[
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ]
+    estimated_price = utils.get_estimated_price(
+        data.location,
+        data.total_sqft,
+        data.bhk,
+        data.bath
     )
 
-    # Get AI response
-    analysis = response.choices[0].message.content
+    return {
+        "estimated_price": estimated_price
+    }
 
-    # Remove markdown if AI accidentally returns it
-    analysis = analysis.replace("```json", "")
-    analysis = analysis.replace("```", "")
-    analysis = analysis.strip()
 
-    # Convert JSON string into Python dictionary
+
+# ---------------- PROPERTY API ----------------
+
+@app.get("/properties")
+def get_properties():
+
+    return utils.get_properties()
+
+
+
+# ---------------- LOGIN SIGNUP ----------------
+
+
+class User(BaseModel):
+    name: str
+    email: str
+    phone: str
+    password: str
+    role: str
+
+
+
+class LoginUser(BaseModel):
+    email: str
+    password: str
+
+
+
+# Signup API
+
+@app.post("/signup")
+def signup(user: User):
+
     try:
-        analysis_json = json.loads(analysis)
+        with open("users.json", "r") as file:
+            users = json.load(file)
 
-        return {
-            "filename": file.filename,
-            "analysis": analysis_json
-        }
+    except FileNotFoundError:
+        users = []
 
-    except json.JSONDecodeError:
 
-        return {
-            "filename": file.filename,
-            "error": "AI returned invalid JSON.",
-            "raw_response": analysis
-        }
+    new_user = {
+        "id": len(users) + 1,
+        "name": user.name,
+        "email": user.email,
+        "phone": user.phone,
+        "password": user.password,
+        "role": user.role
+    }
+
+
+    users.append(new_user)
+
+
+    with open("users.json", "w") as file:
+        json.dump(users, file, indent=4)
+
+
+    return {
+        "message": "Signup successful",
+        "user": new_user
+    }
+
+
+
+# Login API
+
+@app.post("/login")
+def login(user: LoginUser):
+
+    try:
+        with open("users.json", "r") as file:
+            users = json.load(file)
+
+    except FileNotFoundError:
+        users = []
+
+
+    for existing_user in users:
+
+        if (
+            existing_user["email"] == user.email
+            and existing_user["password"] == user.password
+        ):
+
+            return {
+                "message": "Login successful",
+                "user": existing_user
+            }
+
+
+    return {
+        "message": "Invalid email or password"
+    }
