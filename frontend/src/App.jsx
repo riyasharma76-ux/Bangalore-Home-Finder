@@ -11,7 +11,7 @@ import AddProperty from "./pages/AddProperty";
 import Predict from "./pages/Predict";
 import Auth from "./pages/Auth";
 import Login from "./pages/Login";
-import Signup from "./pages/signup";
+import Signup from "./pages/Signup";
 
 
 function App() {
