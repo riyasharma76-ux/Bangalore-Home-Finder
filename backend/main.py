@@ -6,11 +6,12 @@ import json
 import utils
 
 
-app = FastAPI()
-
-
 origins = [
     "http://localhost:5173",
+    "http://localhost:5175",
+
+    # Replace this with your actual frontend Render URL
+    "https://bangalore-home-finder-2.onrender.com",
 ]
 
 app.add_middleware(
@@ -20,7 +21,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # Load the model and columns when server starts
 utils.load_saved_artifacts()
