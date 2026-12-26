@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getProperties } from "../services/api";
+import { savedKey } from "../services/listingKeys";
 import "./PropertyDetails.css";
 
 const numberFormat = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
@@ -83,6 +84,7 @@ function PropertyDetails() {
               </>
             )}
           </dl>
+          {property.manageable && <Link to={`/property/${id}/edit`}>{savedKey(id) ? "Edit or delete this listing" : "Manage with a private key"}</Link>}
         </div>
       </article>
     </main>
