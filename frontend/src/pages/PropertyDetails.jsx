@@ -62,13 +62,13 @@ function PropertyDetails() {
 
 
         <h2>
-          ₹ {property.price} Lakhs
+          {property.listing_type === "Rent"
+            ? `₹ ${Number(property.price).toLocaleString("en-IN")}/month`
+            : `₹ ${property.price} Lakhs`}
         </h2>
 
 
-        <p>
-          🏠 {property.size}
-        </p>
+        <p>🏠 {property.size || property.property_type}</p>
 
 
         <p>
@@ -79,6 +79,7 @@ function PropertyDetails() {
         {property.property_type === "Plot" ? (
         <>
         <p>🧭 Facing: {property.facing}</p>
+        {property.road_width && <p>Road width: {property.road_width} ft</p>}
         </>
         ) : (
         <>
