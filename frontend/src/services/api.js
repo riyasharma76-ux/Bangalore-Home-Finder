@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = "https://bangalore-home-finder-1.onrender.com";
+const API_URL = (import.meta.env.VITE_API_URL || "https://bangalore-home-finder-1.onrender.com").replace(/\/$/, "");
 
 
 export const getLocations = () => {
@@ -14,7 +14,13 @@ export const predictPrice = (data) => {
 
 
 export const getProperties = () => {
-  return axios.get(`${API_URL}/properties`);
+  return axios.get(`${API_URL}/properties`).then((response) => {
+    response.data = response.data.map((property) => ({
+      ...property,
+      image: property.image?.startsWith("/") ? `${API_URL}${property.image}` : property.image,
+    }));
+    return response;
+  });
 };
 
 
@@ -26,3 +32,5 @@ export const signupUser = (data) => {
 export const loginUser = (data) => {
   return axios.post(`${API_URL}/login`, data);
 };
+
+export const createProperty = (data) => axios.post(`${API_URL}/properties`, data);
