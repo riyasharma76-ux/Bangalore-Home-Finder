@@ -1,8 +1,9 @@
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 import json
 
@@ -30,6 +31,7 @@ app.add_middleware(
 
 # Load the model and columns when server starts
 utils.load_saved_artifacts()
+listings.initialize_postgres()
 
 
 # ---------------- HOME API ----------------
@@ -83,15 +85,58 @@ def get_properties():
     return listings.get_listings() + utils.get_properties()
 
 
-@app.post("/properties", status_code=201)
-def create_property(data: listings.ListingInput):
-    location = data.location.strip().lower()
+def supported_location(value: str) -> str:
+    location = value.strip().lower()
     if location not in utils.get_location_names():
         raise HTTPException(status_code=422, detail="Choose a supported location.")
+    return location
+
+
+@app.post("/properties", status_code=201)
+def create_property(data: listings.ListingInput, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    location = supported_location(data.location)
     try:
         return listings.create_listing(data, location)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+listing_auth = HTTPBearer(auto_error=False)
+
+
+def management_key(credentials: HTTPAuthorizationCredentials | None = Depends(listing_auth)) -> str:
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Enter your listing management key.")
+    return credentials.credentials
+
+
+def manage_listing(operation, *args):
+    try:
+        return operation(*args)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/properties/{property_id}/manage")
+def get_managed_property(property_id: int, response: Response, key: str = Depends(management_key)):
+    response.headers["Cache-Control"] = "no-store"
+    return manage_listing(listings.get_managed_listing, property_id, key)
+
+
+@app.put("/properties/{property_id}")
+def update_property(property_id: int, data: listings.ListingUpdate, key: str = Depends(management_key)):
+    return manage_listing(listings.update_listing, property_id, key, data, supported_location(data.location))
+
+
+@app.delete("/properties/{property_id}", status_code=204)
+def delete_property(property_id: int, key: str = Depends(management_key)):
+    manage_listing(listings.delete_listing, property_id, key)
+    return Response(status_code=204)
 
 
 @app.get("/properties/{property_id}/image")

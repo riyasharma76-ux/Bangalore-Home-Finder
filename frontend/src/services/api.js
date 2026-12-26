@@ -34,3 +34,15 @@ export const loginUser = (data) => {
 };
 
 export const createProperty = (data) => axios.post(`${API_URL}/properties`, data);
+
+
+const listingAuth = (key) => ({ headers: { Authorization: `Bearer ${key}` } });
+
+export const getManagedProperty = (id, key) =>
+  axios.get(`${API_URL}/properties/${id}/manage`, listingAuth(key));
+
+export const updateProperty = (id, key, data) =>
+  axios.put(`${API_URL}/properties/${id}`, data, listingAuth(key));
+
+export const deleteProperty = (id, key) =>
+  axios.delete(`${API_URL}/properties/${id}`, listingAuth(key));
